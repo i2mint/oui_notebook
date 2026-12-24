@@ -1,8 +1,28 @@
-from IPython.display import Javascript
+import json
 from copy import copy
+
+from IPython.display import Javascript
 from typing import Optional
 
 CHANNEL_TYPES = ['audio', 'data']
+
+
+def _numpy_to_python(obj):
+    if hasattr(obj, 'tolist'):  # numpy numbers and arrays
+        value = obj.tolist()
+        if type(value) is not type(obj):  # (a longdouble stays one)
+            return value
+    raise TypeError(f"{type(obj).__name__} can't be sent to JavaScript: {obj!r}")
+
+
+def _js_call(func_name: str, *args) -> str:
+    """The source of a JavaScript call with the element of the output, then args
+
+    >>> _js_call('render', {'title': 'None', 'height': None}, True)
+    'render(element.get(0), {"title": "None", "height": null}, true)'
+    """
+    js_args = [json.dumps(arg, default=_numpy_to_python) for arg in args]
+    return f"{func_name}({', '.join(['element.get(0)', *js_args])})"
 
 
 def single_time_vis(channel: dict,
@@ -45,7 +65,8 @@ def single_time_vis(channel: dict,
     Otherwise, a channel dict with the following keys:
 
     :param data: A list of data points, with the keys "value" and either ("bt" and "tt") or "time"
-    :param bargraphMax: The numeric value for the top of the chart, default 1
+    :param bargraphMax: The numeric value for the top of the chart,
+        default the maximum of the values
     :param bargraphMin: The numeric value for the top of the chart, default -2
     :param categories: For a winners channel, the list of categories to display
         (matching the "winners" values of the data points)
@@ -69,8 +90,7 @@ def time_vis(channels,
         props = {}
     callback_name = callback.__name__ if callable(callback) else ''
     channels = [_preprocess_channel(channel) for channel in channels]
-    js_source = f'renderMultiTimeVis(element.get(0), {channels}, {props}, "{callback_name}")'.replace('True', 'true').replace('None',
-                                                                                                           'null')
+    js_source = _js_call('renderMultiTimeVis', channels, props, callback_name)
     jsobj = Javascript(js_source)
     jsobj._trace = {'channels': channels, 'props': props}
     return jsobj
@@ -90,7 +110,10 @@ def _preprocess_channel(channel):
             preprocessed['chart_type'] = 'winners'
             preprocessed['categories'] = list(set(data))
         else:
-            preprocessed['bargraphMax'] = max(*data)
+            if isinstance(data[0], dict):
+                data = [point['value'] for point in data if 'value' in point]
+            if data:
+                preprocessed.setdefault('bargraphMax', max(data))
     if 'wf' in preprocessed or 'url' in preprocessed:
         preprocessed['type'] = 'audio'
         preprocessed['chart_type'] = 'peaks'
@@ -106,7 +129,7 @@ def _single_time_vis(channel, props) -> Javascript:
         channel['chartType'] = props['chart_type']
     ##########################################################################################
 
-    js_source = f'renderTimeChannel(element.get(0), {channel}, {props})'.replace('True', 'true').replace('None', 'null')
+    js_source = _js_call('renderTimeChannel', channel, props)
     jsobj = Javascript(js_source)
     jsobj._trace = {'channel': channel, 'props': props}
     return jsobj
