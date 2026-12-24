@@ -73,6 +73,8 @@ def test_numpy_values():
 def test_what_javascript_cannot_have_is_named():
     with pytest.raises(TypeError, match='set'):
         single_time_vis([1, 2], params={1, 2})
+    with pytest.raises(TypeError, match='longdouble'):
+        single_time_vis([1, 2], params=np.longdouble(1))
 
 
 @pytest.mark.parametrize('manager', [ModuleNotFoundIgnore, ModuleNotFoundManager])

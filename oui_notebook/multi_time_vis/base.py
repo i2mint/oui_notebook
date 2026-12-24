@@ -9,7 +9,9 @@ CHANNEL_TYPES = ['audio', 'data']
 
 def _numpy_to_python(obj):
     if hasattr(obj, 'tolist'):  # numpy numbers and arrays
-        return obj.tolist()
+        value = obj.tolist()
+        if type(value) is not type(obj):  # (a longdouble stays one)
+            return value
     raise TypeError(f"{type(obj).__name__} can't be sent to JavaScript: {obj!r}")
 
 
