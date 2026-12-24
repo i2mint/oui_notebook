@@ -81,6 +81,8 @@ def test_only_module_not_found_errors_are_ignored(manager):
         import a_module_that_does_not_exist  # noqa: F401
     with manager():
         pass
+    with manager():
+        raise type('MissingRequirement', (ModuleNotFoundError,), {})
     for error in (ValueError, ImportError, KeyboardInterrupt):
         with pytest.raises(error):
             with manager():

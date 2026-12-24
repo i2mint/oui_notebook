@@ -7,7 +7,7 @@ class ModuleNotFoundIgnore:
         pass
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        return exc_type is ModuleNotFoundError
+        return exc_type is not None and issubclass(exc_type, ModuleNotFoundError)
 
 
 class ModuleNotFoundManager:
@@ -36,7 +36,7 @@ class ModuleNotFoundManager:
         pass
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if exc_type is ModuleNotFoundError:
+        if exc_type is not None and issubclass(exc_type, ModuleNotFoundError):
             if self.msg is not None:
                 self.log_func(self.msg)
             return True
